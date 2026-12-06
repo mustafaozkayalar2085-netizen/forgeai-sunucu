@@ -1,0 +1,17 @@
+FROM debian:bookworm-slim
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip python3-venv default-jdk-headless aapt dalvik-exchange \
+    apksigner zip unzip ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /opt/android && (curl -fsSL -o /opt/android/android.jar https://github.com/Sable/android-platforms/raw/master/android-23/android.jar \
+    || curl -fsSL -o /opt/android/android.jar https://github.com/Sable/android-platforms/raw/master/android-25/android.jar)
+WORKDIR /app
+COPY requirements.txt .
+RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements.txt
+COPY app.py .
+RUN useradd -m -u 1000 user && mkdir -p /data && chown -R user /data /app
+USER user
+ENV PATH=/venv/bin:$PATH WORKDIR_ROOT=/tmp/forge
+EXPOSE 7860
+CMD ["sh","-c","uvicorn app:app --host 0.0.0.0 --port ${PORT:-7860}"]
